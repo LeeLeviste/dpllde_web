@@ -85,6 +85,24 @@ def run_optimizer(req: RunRequest):
     }
 
 
+@app.get("/api/run")
+def run_info():
+    """Helpful GET handler: explains how to use the POST endpoint.
+    This prevents 405 responses from simple GET probes and provides
+    a quick usage example for debugging."""
+    return {
+        "detail": "POST to this endpoint with a JSON payload to run the optimizer.",
+        "example_payload": {
+            "algorithm": "dpllde",
+            "func_id": 1,
+            "dimension": 10,
+            "population": 100,
+            "max_fes_mul": 10000,
+            "seed": 42
+        }
+    }
+
+
 # ── Serve frontend ────────────────────────────────────────────────────────────
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
