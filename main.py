@@ -1,6 +1,6 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from typing import Optional
 import numpy as np
@@ -89,6 +89,19 @@ def run_optimizer(req: RunRequest):
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-@app.get("/")
-def root():
+@app.api_route("/", methods=["GET", "HEAD"])
+def root(request: Request):
+    # Serve the frontend for GET; respond 200 to HEAD probes
+    if request.method == "HEAD":
+        return Response(status_code=200)
     return FileResponse("static/index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.head("/health")
+def health_head():
+    return Response(status_code=200)
