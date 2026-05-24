@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DE Optimizer — CEC 2017</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --colors-primary:#0066cc;
+    --colors-primary-focus:#0071e3;
+    --canvas:#ffffff;
+    --canvas-parchment:#f5f5f7;
+    --surface-tile-1:#272729;
+    --surface-tile-2:#2a2a2c;
+    --ink:#1d1d1f;
+    --body:#1d1d1f;
+    --body-muted:#cccccc;
+    --hairline:#e0e0e0;
+    --divider-soft:rgba(0,0,0,0.04);
+    --shadow-product:rgba(0,0,0,0.22);
+    --rounded-sm:8px;
+    --rounded-md:11px;
+    --rounded-lg:18px;
+    --rounded-pill:9999px;
+    --spacing-section:80px;
+    --spacing-lg:24px;
+    --font-display:system-ui, -apple-system, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    --font-text:system-ui, -apple-system, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--font-text);
+    background:var(--canvas);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    display:flex;flex-direction:column;min-height:100vh;
+  }
+
+  /* Announcement bar (optional) */
+  .announcement{height:36px;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .announcement a{color:var(--colors-primary);text-decoration:underline;margin-left:8px}
+
+  /* Global nav: three-zone */
+  header{height:72px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid var(--hairline);background:var(--canvas)}
+  .nav-left{flex:1}
+  .nav-center{flex:1;display:flex;justify-content:center}
+  .nav-right{flex:1;display:flex;justify-content:flex-end;gap:12px;align-items:center}
+  .brand{font-family:var(--font-display);font-weight:400;font-size:18px}
+  .nav-center .nav-links{display:flex;gap:20px;font-size:15px;color:var(--ink)}
+
+  .btn-primary{background:#17171c;color:#fff;border:none;border-radius:32px;padding:10px 18px;font-size:14px;cursor:pointer}
+  .btn-primary:active{transform:scale(.98)}
+  .btn-link{background:transparent;border:none;color:var(--colors-primary);text-decoration:underline;cursor:pointer;font-size:14px}
+
+  /* Layout */
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:0;flex:1}
+  .sidebar{background:var(--canvas);border-right:1px solid var(--hairline);padding:28px;display:flex;flex-direction:column;gap:18px}
+  .field-group label{display:block;font-size:12px;color:var(--muted-slate);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+  .field-group select,.field-group input[type=number]{width:100%;background:transparent;border:1px solid var(--border-light);border-radius:8px;padding:10px 12px;font-size:15px}
+
+  .algo-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .algo-btn{background:transparent;border:1px solid var(--border-light);padding:10px;border-radius:8px;color:var(--ink);font-size:13px;cursor:pointer}
+  .algo-btn.active{background:#17171c;color:#fff;border-color:#17171c;border-radius:32px;padding:8px 14px}
+
+  .run-btn{background:#17171c;color:#fff;border:none;border-radius:32px;padding:10px 18px;font-size:14px;cursor:pointer;margin-top:auto}
+  .run-btn:active{transform:scale(.98)}
+
+  /* Stats row */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--hairline);background:var(--canvas);padding:16px 0}
+  .stat{padding:0 20px}
+  .stat .label{font-size:12px;color:var(--muted-slate);text-transform:uppercase;letter-spacing:.08em}
+  .stat .val{font-size:18px;color:var(--ink);margin-top:6px}
+
+  .main{display:flex;flex-direction:column;min-height:0}
+
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:20px;background:transparent;padding:28px}
+  .chart-card{background:var(--soft-stone);border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--card-border)}
+  .chart-card h3{font-size:13px;color:var(--muted-slate);text-transform:uppercase;letter-spacing:.04em}
+  .chart-card canvas{flex:1;min-height:220px}
+
+  .status-bar{padding:12px 24px;background:var(--canvas);border-top:1px solid var(--hairline);font-size:13px;color:var(--muted-slate)}
+  .status-bar .running{color:var(--colors-primary)}
+  .status-bar .done{color:var(--ink)}
+  .status-bar .error{color:var(--error-red)}
+
+  .spin{display:inline-block;width:10px;height:10px;border:2px solid var(--colors-primary);border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted-slate)}
+  .chart-wrap{position:relative;flex:1;min-height:220px}
+
+  .chip-coral{display:inline-block;padding:6px 10px;border-radius:8px;border:1px solid var(--soft-coral);color:#ff7759;font-weight:500;background:transparent}
+
+  @media(max-width:900px){.layout{grid-template-columns:1fr}.charts{grid-template-columns:1fr}.sidebar{order:2}.main{order:1}.nav-center{display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav-left"><div class="brand">DE Optimizer</div></div>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar controls -->
+  <aside class="sidebar">
+
+    <div class="field-group">
+      <label>Algorithm</label>
+      <div class="algo-toggle">
+        <button class="algo-btn active" data-algo="dpllde" onclick="selectAlgo('dpllde',this)">DP-LLDE</button>
+        <button class="algo-btn"        data-algo="lblde"  onclick="selectAlgo('lblde',this)">LBLDE</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>CEC 2017 Function</label>
+      <select id="funcId">
+        <option value="1">F1  — Shifted Bent Cigar</option>
+        <option value="2">F2  — Shifted Rosenbrock</option>
+        <option value="3">F3  — Shifted Zakharov</option>
+        <option value="4">F4  — Shifted Non-Cont Rastrigin</option>
+        <option value="5">F5  — Shifted Levy</option>
+        <option value="6">F6  — Hybrid 1 (3 components)</option>
+        <option value="7">F7  — Hybrid 2 (3 components)</option>
+        <option value="8">F8  — Hybrid 3 (3 components)</option>
+        <option value="9">F9  — Hybrid 4 (4 components)</option>
+        <option value="10">F10 — Hybrid 5 (4 components)</option>
+        <option value="11">F11 — Hybrid 6 (5 components)</option>
+        <option value="12">F12 — Composition 1 (5 functions)</option>
+        <option value="13">F13 — Composition 2 (5 functions)</option>
+        <option value="14">F14 — Composition 3 (5 functions)</option>
+        <option value="15">F15 — Composition 4 (5 functions)</option>
+        <option value="16">F16 — Composition 5 (5 functions)</option>
+        <option value="17">F17 — Composition 6 (5 functions)</option>
+        <option value="18">F18 — Composition 7 (5 functions)</option>
+        <option value="19">F19 — Composition 8 (5 functions)</option>
+        <option value="20">F20 — Composition 9 (10 functions)</option>
+        <option value="21">F21 — Composition 10 (10 functions)</option>
+        <option value="22">F22 — Composition 11 (10 functions)</option>
+        <option value="23">F23 — Composition 12 (10 functions)</option>
+        <option value="24">F24 — Composition 13 (10 functions)</option>
+        <option value="25">F25 — Composition 14 (10 functions)</option>
+        <option value="26">F26 — Composition 15 (10 functions)</option>
+        <option value="27">F27 — Composition 16 (10 functions)</option>
+        <option value="28">F28 — Composition 17 (10 functions)</option>
+        <option value="29">F29 — Composition 18 (10 functions)</option>
+      </select>
+    </div>
+
+    <div class="field-group">
+      <label>Dimension</label>
+      <select id="dimension">
+        <option value="10">10D</option>
+        <option value="30">30D</option>
+      </select>
+    </div>
+
+    <div class="field-group">
+      <label>Population Size</label>
+      <input type="number" id="population" value="100" min="8" max="500" step="4"/>
+    </div>
+
+    <div class="field-group">
+      <label>Max FES Multiplier (× D)</label>
+      <input type="number" id="maxFes" value="10000" min="1000" max="50000" step="1000"/>
+    </div>
+
+    <div class="field-group">
+      <label>Random Seed</label>
+      <input type="number" id="seed" value="42" min="0"/>
+    </div>
+
+    <button class="run-btn" id="runBtn" onclick="runOptimizer()">▶ Run Optimizer</button>
+
+  </aside>
+
+  <!-- Main panel -->
+  <div class="main">
+
+    <div class="stats">
+      <div class="stat">
+        <div class="label">Best Fitness</div>
+        <div class="val" id="statFit">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Generations</div>
+        <div class="val" id="statGen">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Algorithm</div>
+        <div class="val" id="statAlgo">DP-LLDE</div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Fitness over Generations</h3>
+        <div class="chart-wrap">
+          <div class="placeholder" id="ph1">Run the optimizer to see results</div>
+          <canvas id="fitnessChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>Population Diversity</h3>
+        <div class="chart-wrap">
+          <div class="placeholder" id="ph2">Run the optimizer to see results</div>
+          <canvas id="divChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">Ready — configure parameters and click Run.</div>
+
+  </div>
+</div>
+
+<script>
+let selectedAlgo = 'dpllde';
+let fitnessChart = null;
+let divChart     = null;
+
+function selectAlgo(algo, el) {
+  selectedAlgo = algo;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('statAlgo').textContent = algo.toUpperCase().replace('DPLLDE','DP-LLDE');
+}
+
+function setStatus(msg, cls='') {
+  const el = document.getElementById('statusBar');
+  el.innerHTML = cls === 'running'
+    ? `<span class="spin"></span><span class="running">${msg}</span>`
+    : `<span class="${cls}">${msg}</span>`;
+}
+
+function fmt(v) {
+  if (v === null || v === undefined) return '—';
+  return v.toExponential(4);
+}
+
+function buildChart(id, label, color, data) {
+  const ctx = document.getElementById(id).getContext('2d');
+  const labels = data.map((_, i) => i);
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        borderColor: color,
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: color + '18',
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.y.toExponential(4)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#5a6275', maxTicksLimit: 8, font: { family: 'JetBrains Mono, monospace', size: 10 } },
+          grid:  { color: '#1e2330' },
+          title: { display: true, text: 'Generation', color: '#5a6275', font: { size: 10 } }
+        },
+        y: {
+          ticks: {
+            color: '#5a6275',
+            font: { family: 'JetBrains Mono, monospace', size: 10 },
+            callback: v => v.toExponential(1)
+          },
+          grid:  { color: '#1e2330' }
+        }
+      }
+    }
+  });
+}
+
+async function runOptimizer() {
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  setStatus('Running optimizer…', 'running');
+
+  const payload = {
+    algorithm:   selectedAlgo,
+    func_id:     parseInt(document.getElementById('funcId').value),
+    dimension:   parseInt(document.getElementById('dimension').value),
+    population:  parseInt(document.getElementById('population').value),
+    max_fes_mul: parseInt(document.getElementById('maxFes').value),
+    seed:        parseInt(document.getElementById('seed').value)
+  };
+
+  try {
+    const res  = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.detail || 'Server error');
+
+    // Hide placeholders
+    document.getElementById('ph1').style.display = 'none';
+    document.getElementById('ph2').style.display = 'none';
+
+    // Update stats
+    document.getElementById('statFit').textContent = fmt(data.best_fitness);
+    document.getElementById('statGen').textContent = data.generations;
+
+    // Destroy old charts
+    if (fitnessChart) fitnessChart.destroy();
+    if (divChart)     divChart.destroy();
+
+    fitnessChart = buildChart('fitnessChart', 'Best Fitness',  '#5b8dee', data.fitness_history);
+    divChart     = buildChart('divChart',     'Diversity',     '#56c78a', data.diversity_history);
+
+    setStatus(`✓  Done — Best fitness: ${fmt(data.best_fitness)}  |  ${data.generations} generations`, 'done');
+
+  } catch(e) {
+    setStatus(`Error: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
